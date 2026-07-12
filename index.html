@@ -39,28 +39,171 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 const canvas=document.getElementById('demoCanvas');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.outputColorSpace=THREE.SRGBColorSpace;
 const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(34,1,.1,100);camera.position.set(4.8,2.9,7.4);
-const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.target.set(0,1.6,0);controls.minDistance=4.5;controls.maxDistance=11;
+const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.target.set(0,1.5,0);controls.minDistance=4.5;controls.maxDistance=11;
 scene.add(new THREE.HemisphereLight(0xd9fff2,0x14221e,2.2));const key=new THREE.DirectionalLight(0xffffff,3);key.position.set(4,7,5);key.castShadow=true;scene.add(key);const rim=new THREE.DirectionalLight(0x62e6b2,2);rim.position.set(-5,3,-4);scene.add(rim);
 const floor=new THREE.Mesh(new THREE.CircleGeometry(4.5,64),new THREE.MeshStandardMaterial({color:0x10201c,roughness:.9,metalness:.05}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
-const body=new THREE.Group();scene.add(body);const skin=new THREE.MeshStandardMaterial({color:0xb98669,roughness:.55,metalness:.02});const darkSkin=new THREE.MeshStandardMaterial({color:0x8f624e,roughness:.6});const targetMat=new THREE.MeshStandardMaterial({color:0xff4f62,emissive:0x7a0715,emissiveIntensity:1.8,roughness:.35});
-const parts={};function mesh(name,geo,mat=skin){const m=new THREE.Mesh(geo,mat);m.name=name;m.castShadow=true;m.receiveShadow=true;body.add(m);parts[name]=m;return m}function capsule(name,r,l){return mesh(name,new THREE.CapsuleGeometry(r,l,10,20))}function ellipsoid(name,s){const m=mesh(name,new THREE.SphereGeometry(1,32,24));m.scale.set(...s);return m}
-const pelvis=ellipsoid('pelvis',[.58,.34,.36]);pelvis.position.y=1.45;const abdomen=ellipsoid('abdomen',[.48,.62,.33]);abdomen.position.y=2.02;const chest=ellipsoid('chest',[.70,.68,.38]);chest.position.y=2.72;const neck=capsule('neck',.16,.24);neck.position.y=3.42;const head=ellipsoid('head',[.30,.38,.31]);head.position.y=3.92;const jaw=ellipsoid('jaw',[.25,.18,.26]);jaw.position.set(0,3.67,.03);
-function limb(side){const x=side*.82;const upperArm=capsule((side<0?'L':'R')+'UpperArm',.18,.72);upperArm.position.set(x,2.62,0);upperArm.rotation.z=side*.18;const forearm=capsule((side<0?'L':'R')+'Forearm',.16,.68);forearm.position.set(side*1.05,1.95,.02);forearm.rotation.z=side*.10;const thigh=capsule((side<0?'L':'R')+'Thigh',.25,.92);thigh.position.set(side*.31,.72,0);const shin=capsule((side<0?'L':'R')+'Shin',.20,.82);shin.position.set(side*.31,-.25,.03);const foot=ellipsoid((side<0?'L':'R')+'Foot',[.22,.16,.48]);foot.position.set(side*.31,-.84,.22);return {upperArm,forearm,thigh,shin,foot}}const L=limb(-1),R=limb(1);
-// simplified superficial muscle forms
+const body=new THREE.Group();scene.add(body);
+const skin=new THREE.MeshStandardMaterial({color:0xb9846a,roughness:.6,metalness:.02});
+const targetMat=new THREE.MeshStandardMaterial({color:0xff4f62,emissive:0x7a0715,emissiveIntensity:1.8,roughness:.35});
+const parts={};
+function mesh(name,geo,mat=skin){const m=new THREE.Mesh(geo,mat);m.name=name;m.castShadow=true;m.receiveShadow=true;body.add(m);parts[name]=m;return m}
+function capsule(name,r,l){return mesh(name,new THREE.CapsuleGeometry(r,l,10,20))}
+function ellipsoid(name,s){const m=mesh(name,new THREE.SphereGeometry(1,32,24));m.scale.set(...s);return m}
+
+// --- slimmer, human-proportioned segments (was: wide ellipsoids + fat capsules) ---
+const PELVIS_Y=1.45, PELVIS_S=[.34,.28,.24];
+const ABD_LEN=.62, CHEST_LEN=.68, NECK_LEN=.22, HEAD_LEN=.5;
+const THIGH_LEN=.86, SHIN_LEN=.78, UARM_LEN=.66, FARM_LEN=.60;
+const HIP_Y=1.18, HIP_X=.22, SHO_Y=2.98, SHO_X=.48;
+
+const pelvis=ellipsoid('pelvis',PELVIS_S);pelvis.position.y=PELVIS_Y;
+const abdomen=ellipsoid('abdomen',[.30,.34,.22]);
+const chest=ellipsoid('chest',[.40,.36,.26]);
+const neck=capsule('neck',.11,NECK_LEN);
+const head=ellipsoid('head',[.24,.30,.25]);
+const jaw=ellipsoid('jaw',[.19,.13,.20]);
+
+function limb(side){const tag=side<0?'L':'R';
+  const upperArm=capsule(tag+'UpperArm',.10,UARM_LEN);
+  const forearm=capsule(tag+'Forearm',.085,FARM_LEN);
+  const thigh=capsule(tag+'Thigh',.145,THIGH_LEN);
+  const shin=capsule(tag+'Shin',.115,SHIN_LEN);
+  const foot=ellipsoid(tag+'Foot',[.15,.10,.36]);
+  return {upperArm,forearm,thigh,shin,foot};
+}
+const L=limb(-1),R=limb(1);
+
+// --- target-muscle highlight overlays, recalibrated to the new proportions ---
 function muscle(name,pos,scale,rot=[0,0,0]){const m=ellipsoid(name,scale);m.material=targetMat;m.position.set(...pos);m.rotation.set(...rot);m.visible=false;return m}
-const muscles={hipFlexor:muscle('hipFlexor',[.28,1.65,.32],[.17,.45,.10],[0,0,-.25]),hamstring:muscle('hamstring',[-.31,.62,-.21],[.16,.62,.11]),calf:muscle('calf',[.31,-.28,-.18],[.16,.50,.13]),quad:muscle('quad',[.31,.72,.22],[.18,.58,.12]),glute:muscle('glute',[-.27,1.43,-.33],[.29,.28,.16]),lat:muscle('lat',[-.44,2.53,-.25],[.20,.52,.10],[0,0,-.25]),thoracic:muscle('thoracic',[0,2.67,-.39],[.36,.50,.08]),chest:muscle('pec',[.28,2.82,.36],[.30,.25,.08]),trap:muscle('trap',[-.30,3.28,.04],[.26,.22,.11],[0,0,.35]),ankle:muscle('ankle',[.31,-.70,.04],[.17,.18,.13])};
-const base={};for(const [k,v] of Object.entries(parts))base[k]={p:v.position.clone(),r:v.rotation.clone()};function resetPose(){for(const [k,v] of Object.entries(parts)){v.position.copy(base[k].p);v.rotation.copy(base[k].r)}Object.values(muscles).forEach(m=>m.visible=false);body.rotation.set(0,0,0)}
-let active='hip-flexor',clock=new THREE.Clock();window.renderStretch3D=id=>{active=id;resetPose();const map={'hip-flexor':'hipFlexor','hamstring':'hamstring','calf':'calf','quad':'quad','figure-four':'glute','child-side':'lat','open-book':'thoracic','doorway':'chest','upper-trap':'trap','ankle-rock':'ankle'};muscles[map[id]].visible=true;controls.reset?.()};
-function pose(t){resetPose();window.renderStretch3D&&Object.values(muscles).forEach(m=>m.visible=false);const map={'hip-flexor':'hipFlexor','hamstring':'hamstring','calf':'calf','quad':'quad','figure-four':'glute','child-side':'lat','open-book':'thoracic','doorway':'chest','upper-trap':'trap','ankle-rock':'ankle'};muscles[map[active]].visible=true;const a=(Math.sin(t*1.35)+1)/2;
-if(active==='hip-flexor'){L.thigh.rotation.z=-1.0;L.shin.rotation.z=.9;L.thigh.position.set(-.5,.75,0);R.thigh.rotation.z=.55;R.shin.rotation.z=-.55;pelvis.rotation.x=-.12*a;body.position.z=.15*a}
-else if(active==='hamstring'){R.thigh.rotation.z=-1.15;R.shin.rotation.z=.1;body.rotation.z=-.22*a;chest.rotation.z=-.18*a;abdomen.rotation.z=-.18*a}
-else if(active==='calf'){body.rotation.x=-.15*a;L.thigh.rotation.x=.15;L.shin.rotation.x=-.12;R.thigh.position.z=.35;R.shin.position.z=.55}
-else if(active==='quad'){R.shin.rotation.z=-1.65*a;R.shin.position.set(.75,.15,0);R.foot.position.set(.92,.45,0);R.forearm.rotation.z=-1.1;R.forearm.position.set(.98,1.0,0)}
-else if(active==='figure-four'){body.rotation.z=Math.PI/2;body.position.y=-.1;R.thigh.rotation.z=-.85;R.shin.rotation.z=1.1;L.thigh.rotation.z=-.3}
-else if(active==='child-side'){body.rotation.x=.9;body.position.y=-.4;L.upperArm.rotation.x=-1.35;R.upperArm.rotation.x=-1.35;body.rotation.z=.18*a}
-else if(active==='open-book'){body.rotation.z=Math.PI/2;body.position.y=-.15;R.upperArm.rotation.y=-2.5*a;R.forearm.rotation.y=-2.2*a;chest.rotation.y=-1.0*a}
-else if(active==='doorway'){R.upperArm.rotation.z=-1.35;R.forearm.rotation.z=-1.55;chest.rotation.y=-.6*a;abdomen.rotation.y=-.35*a}
-else if(active==='upper-trap'){head.rotation.z=.35*a;neck.rotation.z=.22*a;L.upperArm.position.y=2.25}
-else if(active==='ankle-rock'){body.rotation.x=-.12*a;R.thigh.rotation.x=.25*a;R.shin.rotation.x=-.35*a;R.shin.position.z=.18*a}}
-function resize(){const r=canvas.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(canvas);resize();function animate(){requestAnimationFrame(animate);pose(clock.getElapsedTime());controls.update();renderer.render(scene,camera)}animate();
+const muscles={
+  hipFlexor:muscle('hipFlexor',[.22,1.02,.10],[.12,.26,.10],[0,0,-.3]),
+  hamstring:muscle('hamstring',[.22,.75,-.10],[.12,.34,.09]),
+  calf:muscle('calf',[.22,-.07,-.09],[.11,.30,.08]),
+  quad:muscle('quad',[.22,.75,.10],[.12,.34,.09]),
+  glute:muscle('glute',[.22,1.15,-.16],[.18,.16,.11]),
+  lat:muscle('lat',[-.30,2.35,-.14],[.12,.28,.08],[0,0,-.25]),
+  thoracic:muscle('thoracic',[0,2.75,-.20],[.22,.26,.06]),
+  chest:muscle('pec',[.18,2.75,.20],[.16,.14,.06]),
+  trap:muscle('trap',[-.20,3.05,-.05],[.16,.13,.08],[0,0,.35]),
+  ankle:muscle('ankle',[.22,-.46,.06],[.11,.11,.09])
+};
+
+// --- forward kinematics: each joint is placed from its parent's end point, so limbs
+// never detach from the body no matter how far a stretch pushes them ---
+function placeSeg(m,pivot,ax,az,ay,len,dir){
+  const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(ax,ay||0,az,'XZY'));
+  const d=new THREE.Vector3(0,dir,0).applyQuaternion(q);
+  m.position.copy(pivot).addScaledVector(d,len/2);
+  m.quaternion.copy(q);
+  return pivot.clone().addScaledVector(d,len);
+}
+// angleX: negative=flexes the limb forward/up, positive=extends it back
+// angleZ: positive=swings the limb away from the midline (auto-mirrored per side)
+function legPose(p,side,hip={},knee={},footFwd=.24){
+  const hipPivot=new THREE.Vector3(side*HIP_X,HIP_Y,0);
+  const kneePt=placeSeg(p.thigh,hipPivot,hip.x||0,(hip.z||0)*side,hip.y||0,THIGH_LEN,-1);
+  const anklePt=placeSeg(p.shin,kneePt,knee.x||0,(knee.z||0)*side,knee.y||0,SHIN_LEN,-1);
+  p.foot.position.copy(anklePt).add(new THREE.Vector3(0,-.09,footFwd));
+  p.foot.quaternion.copy(p.shin.quaternion);
+  return anklePt;
+}
+function armPose(p,side,sh={},el={}){
+  const shoPivot=new THREE.Vector3(side*SHO_X,SHO_Y,0);
+  const elPt=placeSeg(p.upperArm,shoPivot,sh.x||0,(sh.z||0)*side,sh.y||0,UARM_LEN,-1);
+  placeSeg(p.forearm,elPt,el.x||0,(el.z||0)*side,el.y||0,FARM_LEN,-1);
+}
+function spinePose(bx=0,bz=0,by=0,neck2={},head2={}){
+  const pelvisTop=new THREE.Vector3(0,PELVIS_Y+PELVIS_S[1],0);
+  const cB=placeSeg(abdomen,pelvisTop,bx*.35,bz*.35,by*.35,ABD_LEN,1);
+  const nB=placeSeg(chest,cB,bx*.65,bz*.65,by*.65,CHEST_LEN,1);
+  const hB=placeSeg(neck,nB,bx*.9+(neck2.x||0),bz*.9+(neck2.z||0),by*.85,NECK_LEN,1);
+  placeSeg(head,hB,bx+(neck2.x||0)+(head2.x||0),bz+(neck2.z||0)+(head2.z||0),by,HEAD_LEN,1);
+  jaw.position.copy(head.position).addScaledVector(new THREE.Vector3(0,-.06,.06).applyQuaternion(head.quaternion),1);
+  jaw.quaternion.copy(head.quaternion);
+}
+function restPose(){
+  legPose(L,-1);legPose(R,1);
+  armPose(L,-1,{x:-.05,z:.05},{x:-.1});
+  armPose(R,1,{x:-.05,z:.05},{x:-.1});
+  spinePose();
+  pelvis.rotation.set(0,0,0);
+  body.position.set(0,0,0);body.rotation.set(0,0,0);
+  Object.values(muscles).forEach(m=>m.visible=false);
+}
+
+const muscleMap={'hip-flexor':'hipFlexor','hamstring':'hamstring','calf':'calf','quad':'quad','figure-four':'glute','child-side':'lat','open-book':'thoracic','doorway':'chest','upper-trap':'trap','ankle-rock':'ankle'};
+let active='hip-flexor',clock=new THREE.Clock();
+window.renderStretch3D=id=>{active=id;restPose();muscles[muscleMap[id]].visible=true;controls.reset?.()};
+
+function pose(t){
+  restPose();
+  muscles[muscleMap[active]].visible=true;
+  const a=(Math.sin(t*1.3)+1)/2, s=Math.sin(t*1.05);
+  if(active==='hip-flexor'){
+    // half-kneeling: rear leg (L) hip extended with the knee folded back on the floor,
+    // front leg (R) at ~90/90 with the shin dropping straight to a planted foot
+    legPose(L,-1,{x:.4},{x:1.35});
+    legPose(R,1,{x:-1.25},{x:.05});
+    pelvis.rotation.x=-.08;spinePose(-.04);body.position.z=.04*a;
+  }else if(active==='hamstring'){
+    // support leg (R) extended forward on a low support, near-straight knee;
+    // standing leg (L) softened; long, flat hip-hinge forward (not a rounded back)
+    legPose(R,1,{x:-.55-.08*a,z:.05},{x:-.08});
+    legPose(L,-1,{},{x:-.15});
+    spinePose(-.72-.13*a);
+    armPose(L,-1,{x:-.55,z:.1},{x:-.2});armPose(R,1,{x:-.55,z:.1},{x:-.2});
+  }else if(active==='calf'){
+    // back leg (L) straight with the heel down, front leg (R) bent, whole body leans in
+    legPose(L,-1,{x:.08},{x:.05});
+    legPose(R,1,{x:-.5},{x:-.55});
+    body.rotation.x=-.14-.04*a;
+    armPose(L,-1,{x:-1.3,z:.05},{x:-.08});armPose(R,1,{x:-1.3,z:.05},{x:-.08});
+  }else if(active==='quad'){
+    // standing leg (L) straight, bent leg (R) knee folded fully so the foot lifts up
+    // and back toward the glutes, with the hand reaching back to it
+    legPose(L,-1,{},{x:-.1});
+    legPose(R,1,{x:.15},{x:1.85+.08*a});
+    pelvis.rotation.x=-.1;
+    armPose(R,1,{x:.85,z:.05},{x:1.55});armPose(L,-1,{x:-.05,z:.05},{x:-.1});
+  }else if(active==='figure-four'){
+    // lying on the back (rotate the whole rig -90° so the face points up), R ankle
+    // crossed over the L thigh, both knees drawn toward the chest
+    body.rotation.x=-Math.PI/2;body.position.set(0,.9,.35);
+    legPose(R,1,{x:-1.0-.08*a,z:1.05},{x:.25,z:.25});
+    legPose(L,-1,{x:-.85,z:.05},{x:-.85,z:.05});
+    spinePose(.1);
+  }else if(active==='child-side'){
+    // hips folded back toward the heels, both hands walked to one side, gentle side reach
+    body.rotation.x=-1.05;body.position.y=.55;
+    legPose(L,-1,{x:.2},{x:1.7});legPose(R,1,{x:.2},{x:1.7});
+    spinePose(0,.42+.13*a,0);
+    armPose(R,1,{x:-.25,z:1.35},{x:-.1});armPose(L,-1,{x:-.15,z:.8},{x:-.1});
+  }else if(active==='open-book'){
+    // side-lying (rotate -90° around Z), knees stacked and bent together, trunk and
+    // top arm rotate open and closed like a book
+    body.rotation.z=Math.PI/2;body.position.set(1.15,.5,0);
+    legPose(L,-1,{x:-1.0},{x:-1.0});legPose(R,1,{x:-1.0},{x:-1.0});
+    spinePose(0,0,-1.1*s);
+    armPose(L,-1,{x:-.4,z:.1},{x:-.15});armPose(R,1,{x:-.3,z:.1,y:-1.3*s},{x:-.15});
+  }else if(active==='doorway'){
+    // forearm braced up the doorframe (shoulder out, elbow bent to ~vertical),
+    // torso rotates away from the braced arm
+    spinePose(-.05,0,.75+.15*a);
+    armPose(R,1,{x:-.05,z:1.5},{x:2.9});armPose(L,-1,{x:-.05,z:.05},{x:-.1});
+  }else if(active==='upper-trap'){
+    // torso stays tall; only the neck/head tilt the ear toward the opposite shoulder
+    spinePose(0,0,0,{z:-(.35+.15*a)},{z:-(.4+.15*a)});
+    armPose(L,-1,{x:.3,z:-.1},{x:-.1});armPose(R,1,{x:-.05,z:.05},{x:-.1});
+  }else if(active==='ankle-rock'){
+    // staggered stance, back leg (L) straight with the heel down, front knee (R)
+    // rocks forward over the toes for ankle dorsiflexion
+    legPose(L,-1,{x:.05},{x:.05});
+    legPose(R,1,{x:-.35},{x:-.7-.25*a},.32);
+    body.rotation.x=-.12-.05*a;
+  }
+}
+function resize(){const r=canvas.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(canvas);resize();restPose();
+function animate(){requestAnimationFrame(animate);pose(clock.getElapsedTime());controls.update();renderer.render(scene,camera)}
+animate();
 </script></body></html>
